@@ -51,7 +51,7 @@ class Client:
 
         ds = torch.utils.data.TensorDataset(self.X, self.y)
         loader = torch.utils.data.DataLoader(
-            ds, batch_size=self.batch_size, shuffle=True, num_workers=0
+            ds, batch_size=self.batch_size, shuffle=True, num_workers=0, drop_last=True
         )
 
         for _ in range(self.local_epochs):
