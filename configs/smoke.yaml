@@ -1,0 +1,12 @@
+# Smoke test: tiny grid to validate the runner end-to-end.
+datasets: [nbaiot]
+defenses: [fedavg, krum, foolsgold, syprfl]
+attacks: [none, A1_consistent]
+mal_fractions: [0.3]
+seeds: [42]
+rounds: 15
+subsample: 2000
+alpha: 0.5
+n_clients: 10
+scale: 2.0
+gamma: 1.5
