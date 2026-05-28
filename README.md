@@ -24,3 +24,4 @@ python scripts/preprocess_nbaiot.py
 ```bash
 python scripts/smoke_test_data.py
 ```
+# syprfl
