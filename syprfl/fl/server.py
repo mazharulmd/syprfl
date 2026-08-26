@@ -1,8 +1,6 @@
 """Federated server: holds global model, aggregates client updates."""
 from __future__ import annotations
 
-import copy
-
 import torch
 import torch.nn as nn
 
@@ -60,6 +58,12 @@ def fedavg_aggregate(
     keys = client_deltas[0].keys()
     agg: dict[str, torch.Tensor] = {}
     for k in keys:
+        # integer buffers (e.g. num_batches_tracked) are passed through
+        # from the first client rather than averaged into a float, so that
+        # every aggregation path produces the same dtypes as the inputs.
+        if not client_deltas[0][k].dtype.is_floating_point:
+            agg[k] = client_deltas[0][k].clone()
+            continue
         stacked = torch.stack([d[k].float() for d in client_deltas], dim=0)
         weights = torch.tensor(norm_w, dtype=torch.float32).view(
             [-1] + [1] * (stacked.dim() - 1)

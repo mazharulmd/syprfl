@@ -13,6 +13,10 @@ This is the canonical formulation used in FL robustness benchmarks:
      (a = confidence; clamp wv away from 0/1 first to avoid +-inf)
   6. weighted average of CURRENT updates by wv
 
+The weighting step is factored out into :func:`foolsgold_weights` so the
+FoolsGold+DP baseline (:mod:`syprfl.defenses.foolsgold_dp`) can reuse it
+verbatim on either plaintext histories or DP projections.
+
 Stateful: accumulates each client's update history across rounds.
 
 NOTE: requires PLAINTEXT per-client updates - incompatible with secure
@@ -25,6 +29,43 @@ import torch
 
 from syprfl.defenses._flatten import stack_deltas, vector_to_delta
 
+FLAG_THRESHOLD = 0.5      # weight below this counts as "flagged", for metrics
+
+
+def foolsgold_weights(H, epsilon: float = 1e-5, confidence: float = 1.0):
+    """FoolsGold weight vector from a matrix of per-client histories.
+
+    ``H`` is ``(n x m)``: cumulative updates in any space (full parameter
+    space for plain FoolsGold, projection space for the DP variant).
+    Returns unnormalized weights in ``[0, 1]``.
+    """
+    H = torch.as_tensor(H, dtype=torch.float32)
+    n = H.shape[0]
+    norms = H.norm(dim=1, keepdim=True) + epsilon
+    Hn = H / norms
+    cs = (Hn @ Hn.t()).numpy().astype(np.float64)
+    np.fill_diagonal(cs, 0.0)
+
+    maxcs = cs.max(axis=1) + epsilon
+    # pardoning
+    for i in range(n):
+        for j in range(n):
+            if i == j:
+                continue
+            if maxcs[i] < maxcs[j]:
+                cs[i, j] *= maxcs[i] / maxcs[j]
+
+    wv = 1.0 - cs.max(axis=1)          # (n,)
+    wv = np.clip(wv, 0.0, 1.0)
+    # normalize so the most-trusted client has weight 1
+    if wv.max() > epsilon:
+        wv = wv / wv.max()
+    # avoid exact 0/1 before logit
+    wv = np.clip(wv, epsilon, 1.0 - epsilon)
+    # logit sharpening
+    wv = confidence * (np.log(wv / (1.0 - wv)) + 0.5)
+    return np.clip(wv, 0.0, 1.0)
+
 
 class FoolsGold:
     def __init__(self, n_clients: int, epsilon: float = 1e-5, confidence: float = 1.0):
@@ -32,6 +73,8 @@ class FoolsGold:
         self.epsilon = epsilon
         self.confidence = confidence
         self.history = None
+        self.last_weights: list[float] = []
+        self.last_flagged: set[int] = set()
 
     def aggregate(self, client_deltas, client_weights):
         n = len(client_deltas)
@@ -41,33 +84,10 @@ class FoolsGold:
         if self.history is None:
             self.history = torch.zeros(n, d)
         self.history += M
-        H = self.history
 
-        # cosine similarity matrix of histories
-        norms = H.norm(dim=1, keepdim=True) + self.epsilon
-        Hn = H / norms
-        cs = (Hn @ Hn.t()).numpy()
-        np.fill_diagonal(cs, 0.0)
-
-        maxcs = cs.max(axis=1) + self.epsilon
-        # pardoning
-        for i in range(n):
-            for j in range(n):
-                if i == j:
-                    continue
-                if maxcs[i] < maxcs[j]:
-                    cs[i, j] *= maxcs[i] / maxcs[j]
-
-        wv = 1.0 - cs.max(axis=1)          # (n,)
-        wv = np.clip(wv, 0.0, 1.0)
-        # normalize so the most-trusted client has weight 1
-        if wv.max() > self.epsilon:
-            wv = wv / wv.max()
-        # avoid exact 0/1 before logit
-        wv = np.clip(wv, self.epsilon, 1.0 - self.epsilon)
-        # logit sharpening
-        wv = self.confidence * (np.log(wv / (1.0 - wv)) + 0.5)
-        wv = np.clip(wv, 0.0, 1.0)
+        wv = foolsgold_weights(self.history, self.epsilon, self.confidence)
+        self.last_weights = [float(x) for x in wv]
+        self.last_flagged = {i for i, w in enumerate(wv) if w < FLAG_THRESHOLD}
 
         s = wv.sum()
         if s <= self.epsilon:

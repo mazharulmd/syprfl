@@ -1,5 +1,6 @@
 """Unit test: MLP builds, forwards, has expected parameter count."""
 import torch
+
 from syprfl.models.mlp import build_mlp
 
 

@@ -1,12 +1,22 @@
 # Smoke test: tiny grid to validate the runner end-to-end.
-datasets: [nbaiot]
-defenses: [fedavg, krum, foolsgold, syprfl]
-attacks: [none, A1_consistent]
+# Uses the synthetic backend, so it needs no dataset download.
+datasets: [synthetic]
+defenses: [fedavg, krum, foolsgold, foolsgold_dp, foolsgold_dp_proj, secagg, syprfl]
+attacks: [none, A1_consistent, A7_calibration]
 mal_fractions: [0.3]
 seeds: [42]
-rounds: 15
-subsample: 2000
+rounds: 8
+eval_every: 4
+subsample: 300
 alpha: 0.5
 n_clients: 10
-scale: 2.0
+arch: mlp
+scale: 5.0
 gamma: 1.5
+k: 32
+dppcc_clip: 50.0
+agg_clip: 15.0
+dppcc_noise: 0.5
+t_cal: 3
+tau_mode: global
+records_per_client: 500

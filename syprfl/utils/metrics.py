@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import torch
-from sklearn.metrics import accuracy_score, f1_score, classification_report
+from sklearn.metrics import accuracy_score, classification_report, f1_score
 
 
 def predict(model, X: torch.Tensor, batch_size: int = 1024, device: str = "cpu") -> np.ndarray:

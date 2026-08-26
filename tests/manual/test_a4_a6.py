@@ -1,9 +1,10 @@
 """Test completed A4 (projection-aware) and A6 (backdoor+ASR)."""
-from syprfl.data.prepare import prepare_dataset
 from syprfl.data.partition import partition_dirichlet
+from syprfl.data.prepare import prepare_dataset
 from syprfl.fl.defended_loop import run_defended
-from syprfl.utils.seeding import set_seed
 from syprfl.utils.logging import get_logger
+from syprfl.utils.seeding import set_seed
+
 logger = get_logger("a4a6")
 
 def main():

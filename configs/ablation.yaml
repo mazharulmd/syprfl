@@ -1,0 +1,79 @@
+# Ablation base + sweeps, consumed by scripts/run_ablation.py.
+#
+# `base` is one fixed setting; each entry under `sweeps` varies exactly one
+# knob around it, which is what the reviewers asked for: the projection
+# dimension k (comment 8), the DP budget (Reviewer 3), the two clipping
+# bounds (comment 18), the calibration window and its baseline statistic
+# (comment 11), and the tightness factor gamma.
+base:
+  datasets: [nbaiot]
+  defenses: [syprfl]
+  attacks: [A1_consistent, A3_noisy, A4_adaptive, A7_calibration]
+  mal_fractions: [0.3]
+  seeds: [42, 1, 7, 13, 21]
+  rounds: 30
+  eval_every: 10
+  subsample: 2000
+  alpha: 0.5
+  n_clients: 50
+  arch: mlp
+  scale: 5.0
+  gamma: 1.5
+  a4_spread: 6.0
+  k: 64
+  dppcc_clip: 50.0
+  agg_clip: 15.0
+  dppcc_noise: 0.5
+  t_cal: 5
+  tau_mode: global
+  trust_power: 1.0
+  dp_delta: 1.0e-5
+  records_per_client: 4000
+
+sweeps:
+  # Reviewer 2, comment 8: the detection bounds depend on k quantitatively,
+  # so k is swept over two orders of magnitude.
+  k:
+    key: k
+    values: [8, 16, 32, 64, 128, 256]
+
+  # Reviewer 3: DP budget scale, and its reflection in the results. Each
+  # value is a *target* cumulative epsilon; the accountant solves for the
+  # noise scale that achieves it over the run's T rounds.
+  epsilon:
+    key: target_epsilon
+    values: [0.5, 1.0, 2.0, 4.0, 8.0, null]   # null = no budget target
+
+  # Same sweep expressed as a raw noise scale, for continuity with the
+  # sigma-parameterized results in the current manuscript.
+  sigma:
+    key: dppcc_noise
+    values: [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
+
+  # Reviewer 2, comment 18: the two clipping bounds are calibrated against
+  # different objectives, so the pair is swept jointly.
+  clip:
+    keys: [dppcc_clip, agg_clip]
+    values: [[5, 5], [15, 15], [50, 15], [50, 50], [100, 15], [100, 50]]
+
+  # Reviewer 2, comment 11: how long the calibration window is, and which
+  # baseline statistic it feeds.
+  t_cal:
+    key: t_cal
+    values: [0, 2, 5, 10, 20]
+  tau_mode:
+    key: tau_mode
+    values: [global, global_trimmed, median, max]
+
+  # Detection threshold tightness, and the trust-weight exponent of Eq. (11).
+  gamma:
+    key: gamma
+    values: [1.1, 1.25, 1.5, 2.0, 3.0]
+  trust_power:
+    key: trust_power
+    values: [0.5, 1.0, 1.5, 2.0]
+
+  # Cluster granularity.
+  min_cluster_size:
+    key: min_cluster_size
+    values: [2, 3, 4]

@@ -25,7 +25,6 @@ class PEIoTDS:
         return v * (self.clip_C / (nrm + 1e-12)) if nrm > self.clip_C else v
 
     def aggregate(self, client_deltas, client_weights):
-        n = len(client_deltas)
         total_w = sum(client_weights)
         nw = [w / total_w for w in client_weights]
 

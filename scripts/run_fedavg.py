@@ -5,8 +5,8 @@ import argparse
 import json
 from pathlib import Path
 
-from syprfl.data.prepare import prepare_nbaiot
 from syprfl.data.partition import partition_iid
+from syprfl.data.prepare import prepare_nbaiot
 from syprfl.fl.loop import run_fedavg
 from syprfl.utils.logging import get_logger
 from syprfl.utils.seeding import set_seed

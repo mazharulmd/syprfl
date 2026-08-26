@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Sybil-Resilient Privacy-Preserving Federated Learning"
 requires-python = ">=3.10,<3.13"
 dependencies = [
-    "numpy>=1.24,<2.0",
+    # numpy 2 is required by current scikit-learn / hdbscan wheels; the
+    # code is compatible with both 1.24+ and 2.x
+    "numpy>=1.24",
     "pandas>=2.0,<3.0",
     "scipy>=1.10,<2.0",
     "scikit-learn>=1.3,<2.0",
@@ -31,3 +33,18 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["syprfl*"]
+
+[tool.ruff]
+line-length = 88
+extend-exclude = [".venv", "build", "dist"]
+
+[tool.ruff.lint]
+# Errors, undefined/unused names, import order, and the implicit
+# string-concatenation traps that hide missing commas in list literals.
+select = ["E4", "E7", "E9", "F", "I", "ISC"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# tests/manual holds the original stage diagnostics: they train on the real
+# IoT-IDS datasets and take minutes, so they are run by hand, not collected.
+norecursedirs = ["manual", ".venv", "build", "dist"]

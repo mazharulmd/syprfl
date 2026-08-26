@@ -1,6 +1,6 @@
 """Verify all three datasets run through the FedAvg pipeline."""
-from syprfl.data.prepare import prepare_dataset
 from syprfl.data.partition import partition_dirichlet
+from syprfl.data.prepare import prepare_dataset
 from syprfl.fl.loop import run_fedavg
 from syprfl.utils.logging import get_logger
 from syprfl.utils.seeding import set_seed

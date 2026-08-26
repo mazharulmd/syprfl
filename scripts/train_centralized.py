@@ -16,7 +16,7 @@ import torch.nn as nn
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
-from syprfl.data.nbaiot import NBaIoTConfig, NUM_CLASSES, load_nbaiot
+from syprfl.data.nbaiot import NUM_CLASSES, NBaIoTConfig, load_nbaiot
 from syprfl.models.mlp import build_mlp
 from syprfl.utils.logging import get_logger
 from syprfl.utils.metrics import compute_metrics, per_class_report, predict
@@ -81,8 +81,9 @@ def main() -> None:
     X_train = scaler.fit_transform(X_train).astype(np.float32)
     X_test = scaler.transform(X_test).astype(np.float32)
 
-    Xtr = torch.from_numpy(X_train); ytr = torch.from_numpy(y_train)
-    Xte = torch.from_numpy(X_test);  yte = torch.from_numpy(y_test)
+    Xtr = torch.from_numpy(X_train)
+    ytr = torch.from_numpy(y_train)
+    Xte = torch.from_numpy(X_test)
 
     train_ds = torch.utils.data.TensorDataset(Xtr, ytr)
     train_loader = torch.utils.data.DataLoader(

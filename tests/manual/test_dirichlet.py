@@ -1,6 +1,6 @@
 """Test Dirichlet non-IID partitioning and run FedAvg on it."""
-from syprfl.data.prepare import prepare_nbaiot
 from syprfl.data.partition import partition_dirichlet, partition_summary
+from syprfl.data.prepare import prepare_nbaiot
 from syprfl.fl.loop import run_fedavg
 from syprfl.utils.logging import get_logger
 from syprfl.utils.seeding import set_seed

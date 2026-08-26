@@ -1,9 +1,12 @@
 """Smoke test the Bot-IoT and TON-IoT loaders."""
 from collections import Counter
+
 import numpy as np
 
-from syprfl.data.botiot import load_botiot, BotIoTConfig, CLASS_NAMES as BOT_NAMES
-from syprfl.data.toniot import load_toniot, TONIoTConfig, CLASS_NAMES as TON_NAMES
+from syprfl.data.botiot import CLASS_NAMES as BOT_NAMES
+from syprfl.data.botiot import BotIoTConfig, load_botiot
+from syprfl.data.toniot import CLASS_NAMES as TON_NAMES
+from syprfl.data.toniot import TONIoTConfig, load_toniot
 from syprfl.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -1,0 +1,30 @@
+# Cheaper subset of configs/full.yaml: the main comparison table only.
+# One malicious fraction, one dataset pass, still 5 seeds and n=50.
+datasets: [nbaiot, toniot, botiot]
+defenses: [fedavg, krum, multikrum, median, trimmed_mean,
+           foolsgold, fltrust, secagg, dp_fedavg, peiotds,
+           foolsgold_dp, foolsgold_dp_proj, syprfl]
+attacks: [none, A1_consistent, A2_multigroup, A3_noisy,
+          A4_adaptive, A5_mixed, A6_backdoor, A7_calibration]
+mal_fractions: [0.3]
+seeds: [42, 1, 7, 13, 21]
+rounds: 30
+eval_every: 5
+subsample: 2000
+alpha: 0.5
+n_clients: 50
+arch: mlp
+scale: 5.0
+gamma: 1.5
+beta: 0.4
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+agg_clip: 15.0
+dppcc_noise: 0.5
+t_cal: 5
+tau_mode: global
+trust_power: 1.0
+dp_delta: 1.0e-5
+records_per_client: 4000

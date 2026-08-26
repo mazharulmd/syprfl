@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import argparse
 
-from syprfl.data.prepare import prepare_dataset
 from syprfl.data.partition import partition_dirichlet
-from syprfl.fl.loop import run_fedavg
+from syprfl.data.prepare import prepare_dataset
 from syprfl.fl.attacked_loop import run_fedavg_attacked
+from syprfl.fl.loop import run_fedavg
 from syprfl.utils.logging import get_logger
 from syprfl.utils.seeding import set_seed
 

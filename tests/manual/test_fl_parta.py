@@ -1,9 +1,7 @@
 """Unit test: data prep, partitioning, and a single client train step."""
-import numpy as np
-import torch
 
-from syprfl.data.prepare import prepare_nbaiot
 from syprfl.data.partition import partition_iid
+from syprfl.data.prepare import prepare_nbaiot
 from syprfl.fl.client import Client
 from syprfl.models.mlp import build_mlp
 

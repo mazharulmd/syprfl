@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 
 def fit_scaler(X_train: np.ndarray, method: str = "standard") -> StandardScaler | MinMaxScaler:

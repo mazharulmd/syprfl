@@ -1,0 +1,36 @@
+# Scaling and generalization study (Reviewer 2, comments 5, 6, 7; Reviewer 3).
+#
+# Four sweeps in one grid, all on the key defenses only so the cost stays
+# manageable:
+#   * client count  n in {10, 20, 50, 100}  -- the claimed cross-silo range
+#   * architecture  {mlp, cnn1d, gru}       -- beyond the MLP
+#   * horizon       T in {30, 200}          -- reconciles the experimental
+#     horizon with the T=200 used in the convergence analysis
+#   * non-IID       alpha in {IID, 1.0, 0.5, 0.1} -- multiple heterogeneity
+#     settings rather than the single alpha=0.5
+#
+# The full product is deliberately not run at once; pass --limit, or trim
+# the lists, and run the sweeps one at a time.
+datasets: [nbaiot]
+defenses: [fedavg, secagg, foolsgold, foolsgold_dp, syprfl]
+attacks: [none, A1_consistent, A4_adaptive]
+mal_fractions: [0.3]
+seeds: [42, 1, 7, 13, 21]
+rounds: [30, 200]
+eval_every: 10
+subsample: 2000
+alpha: [null, 1.0, 0.5, 0.1]   # null = IID partition
+n_clients: [10, 20, 50, 100]
+arch: [mlp, cnn1d, gru]
+scale: 5.0
+gamma: 1.5
+beta: 0.4
+a4_spread: 6.0
+k: 64
+dppcc_clip: 50.0
+agg_clip: 15.0
+dppcc_noise: 0.5
+t_cal: 5
+tau_mode: global
+dp_delta: 1.0e-5
+records_per_client: 4000

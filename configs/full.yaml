@@ -1,18 +1,49 @@
-# Full experiment grid for the paper.
-# 3 datasets x 11 defenses x 6 attacks x mal-fractions x seeds.
+# Main experiment grid for the paper.
+#
+# Scaled up for the revision:
+#   * n_clients 50 (Reviewer 2, comment 5) -- the cross-silo regime the
+#     paper claims is n in [20, 100], so the headline grid runs at 50.
+#   * 5 seeds (comment 9) instead of 3, for tighter confidence intervals.
+#   * FoolsGold+DP added as a baseline (comment 3), in both its variants.
+#   * A7 (calibration-window poisoning) added to the attack set (comment 11).
+#
+# 3 datasets x 13 defenses x 8 attack settings x 2 mal-fractions x 5 seeds.
+# Use --dry-run first: this grid is large, and configs/headline.yaml is the
+# cheaper subset to run when only the main table is needed.
 datasets: [nbaiot, toniot, botiot]
 defenses: [fedavg, krum, multikrum, median, trimmed_mean,
-           foolsgold, fltrust, secagg, dp_fedavg, peiotds, syprfl]
+           foolsgold, fltrust, secagg, dp_fedavg, peiotds,
+           foolsgold_dp, foolsgold_dp_proj, syprfl]
 attacks: [none, A1_consistent, A2_multigroup, A3_noisy,
-          A4_adaptive, A5_mixed, A6_backdoor]
+          A4_adaptive, A5_mixed, A6_backdoor, A7_calibration]
 mal_fractions: [0.3, 0.4]      # headline at 0.3, stress at 0.4
-seeds: [42, 1, 7]              # 3 seeds for mean +/- CI
+seeds: [42, 1, 7, 13, 21]      # 5 seeds for mean +/- CI
 rounds: 30
+eval_every: 5                  # per-round curves for the convergence figure
 subsample: 2000
 alpha: 0.5
-n_clients: 10
+n_clients: 50
+arch: mlp
 scale: 5.0                     # strong attack so undefended collapses
 gamma: 1.5
-beta: 0.3                      # trimmed_mean matched to mal_fraction
+beta: 0.4                      # trimmed_mean matched to max mal_fraction
 a4_spread: 6.0
 a6_boost: 3.0
+
+# DP-PCC / SyPrFL
+k: 64
+dppcc_clip: 50.0               # projection channel  (detection sensitivity)
+agg_clip: 15.0                 # aggregation channel (robustness bound)
+dppcc_noise: 0.5
+t_cal: 5                       # calibration window, Section 6.4
+tau_mode: global               # baseline statistic; see DPPCC docstring
+trust_power: 1.0               # Eq. (11): w = 1/|g|
+secagg_mode: ideal             # 'float'/'field' materialize the masks
+
+# Privacy accounting. records_per_client makes the DP unit explicit: with
+# it set, the budget is record-level (the DP-SGD convention); leave it
+# null for the stricter client-level reading. Either way the resulting
+# epsilon is written to the results CSV.
+dp_delta: 1.0e-5
+records_per_client: 4000
+dp_sensitivity_mode: jl

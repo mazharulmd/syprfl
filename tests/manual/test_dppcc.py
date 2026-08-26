@@ -1,14 +1,16 @@
 """Test DP-PCC detection: does it flag the coordinated Sybils?"""
 import numpy as np
-from syprfl.data.prepare import prepare_dataset
-from syprfl.data.partition import partition_dirichlet
-from syprfl.fl.attacked_loop import assign_sybil_groups
+
 from syprfl.attacks.attacks import AttackContext, build_attack
+from syprfl.data.partition import partition_dirichlet
+from syprfl.data.prepare import prepare_dataset
+from syprfl.defenses.dppcc import DPPCC
+from syprfl.fl.attacked_loop import assign_sybil_groups
 from syprfl.fl.client import Client
 from syprfl.models.mlp import build_mlp
-from syprfl.defenses.dppcc import DPPCC
-from syprfl.utils.seeding import set_seed
 from syprfl.utils.logging import get_logger
+from syprfl.utils.seeding import set_seed
+
 logger = get_logger("dppcc_test")
 
 def main():

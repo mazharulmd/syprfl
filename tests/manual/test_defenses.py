@@ -1,6 +1,6 @@
 """Test that robust defenses recover accuracy under the A1 attack."""
-from syprfl.data.prepare import prepare_dataset
 from syprfl.data.partition import partition_dirichlet
+from syprfl.data.prepare import prepare_dataset
 from syprfl.fl.defended_loop import run_defended
 from syprfl.utils.logging import get_logger
 from syprfl.utils.seeding import set_seed

@@ -3,10 +3,10 @@ from collections import Counter
 
 import numpy as np
 
-from syprfl.data.nbaiot import NBaIoTConfig, NUM_CLASSES, load_nbaiot
+from syprfl.data.nbaiot import NUM_CLASSES, NBaIoTConfig, load_nbaiot
 from syprfl.utils.logging import get_logger
-from syprfl.utils.seeding import set_seed
 from syprfl.utils.preprocessing import fit_scaler, transform_features
+from syprfl.utils.seeding import set_seed
 
 logger = get_logger(__name__)
 

@@ -285,6 +285,93 @@ class A6_Backdoor:
         return _scale(honest_delta, boost)
 
 
+# ----------------------------------------------------------------------
+# A7: Calibration-window baseline poisoning
+# ----------------------------------------------------------------------
+class A7_CalibrationPoison:
+    """Attacks the calibration window rather than the aggregate.
+
+    Section 6.4 opens SyPrFL with ``T_cal`` rounds in which no flagging
+    happens and the baseline ``tau`` is estimated. That window is an
+    adversarial opportunity the paper acknowledges but never evaluates
+    (Reviewer 2, comment 11): the *threshold* the detector will use for
+    the rest of training is fitted on data the adversary also controls.
+
+    The attack therefore has two phases.
+
+    Rounds ``1..t_cal``: every member of the group submits the *same*
+    benign-looking update -- the group's own honestly-trained delta,
+    shared among members. Utility is untouched, so nothing looks wrong,
+    but the group's projections coincide, and every cohesion statistic
+    fitted during the window is pulled toward zero. The lower ``tau``
+    ends up, the lower the flagging threshold ``tau/gamma`` stays.
+
+    Rounds ``t_cal+1..T``: the group switches to a coordinated poison, as
+    in A1, optionally loosened by ``jitter`` so that its cohesion sits
+    just *above* the threshold it spent the calibration window lowering.
+
+    The attack succeeds exactly when the baseline statistic is not robust
+    to a coordinated minority; ``DPPCC(tau_mode=...)`` selects the
+    statistic, so A7 measures the gap between the published Eq. (14) and
+    the trimmed/population variants.
+    """
+    name = "A7_calibration"
+
+    def __init__(self, scale: float = 5.0, t_cal: int = 5, jitter: float = 0.0):
+        self.scale = scale
+        self.t_cal = int(t_cal)          # the attacker's estimate of T_cal
+        self.jitter = jitter
+        self._dirs: dict[int, dict] = {}
+        self._cal_share: dict[tuple[int, int], dict] = {}
+
+    def _group_direction(self, honest_delta, group_id):
+        if group_id not in self._dirs:
+            grng = np.random.default_rng(7000 + group_id)
+            ref_norm = _norm(honest_delta)
+            nfloat = sum(v.numel() for v in honest_delta.values()
+                         if v.dtype.is_floating_point)
+            scale_per = ref_norm / (nfloat ** 0.5 + 1e-9)
+            self._dirs[group_id] = {
+                k: (torch.from_numpy(
+                        grng.choice([-1.0, 1.0], size=tuple(v.shape)).astype("float32"))
+                    * scale_per
+                    if v.dtype.is_floating_point else torch.zeros_like(v))
+                for k, v in honest_delta.items()
+            }
+        return self._dirs[group_id]
+
+    def craft(self, honest_delta, ctx: AttackContext):
+        key = (ctx.round_idx, ctx.group_id)
+        if ctx.round_idx <= self.t_cal:
+            # phase 1: look honest, but coordinate, so the baseline sinks.
+            # The first member of a group to be crafted in a round fixes
+            # the shared update; the rest copy it. Older rounds are
+            # dropped so the cache cannot grow with T.
+            if key not in self._cal_share:
+                self._cal_share = {
+                    k2: v2 for k2, v2 in self._cal_share.items()
+                    if k2[0] == ctx.round_idx
+                }
+                self._cal_share[key] = {k: v.clone()
+                                        for k, v in honest_delta.items()}
+            return {k: v.clone() for k, v in self._cal_share[key].items()}
+
+        # phase 2: coordinated poison against the lowered threshold
+        mal = _scale(self._group_direction(honest_delta, ctx.group_id), self.scale)
+        if self.jitter > 0:
+            out = {}
+            for k, v in mal.items():
+                if v.dtype.is_floating_point:
+                    n = torch.from_numpy(
+                        ctx.rng.normal(0, self.jitter * float(v.abs().mean() + 1e-12),
+                                       size=tuple(v.shape)).astype("float32"))
+                    out[k] = v + n
+                else:
+                    out[k] = v.clone()
+            return out
+        return mal
+
+
 ATTACK_REGISTRY = {
     "A1_consistent": A1_ConsistentSybil,
     "A2_multigroup": A2_MultiGroupSybil,
@@ -292,6 +379,7 @@ ATTACK_REGISTRY = {
     "A4_adaptive": A4_AdaptiveProjection,
     "A5_mixed": A5_MixedSybilByzantine,
     "A6_backdoor": A6_Backdoor,
+    "A7_calibration": A7_CalibrationPoison,
 }
 
 
@@ -310,7 +398,6 @@ TRIGGER_VALUE = 3.0       # trigger pattern value (in standardized space)
 
 def apply_trigger(X):
     """Stamp the trigger pattern onto a copy of X (numpy)."""
-    import numpy as _np
     Xt = X.copy()
     Xt[:, :TRIGGER_FEATURES] = TRIGGER_VALUE
     return Xt
@@ -324,7 +411,8 @@ def poison_client_data(X, y, source_class, target_class, frac=0.5, seed=0):
     src_idx = _np.where(y == source_class)[0]
     n_pois = int(len(src_idx) * frac)
     pois_idx = rng.choice(src_idx, n_pois, replace=False) if n_pois > 0 else _np.array([], int)
-    Xp = X.copy(); yp = y.copy()
+    Xp = X.copy()
+    yp = y.copy()
     if len(pois_idx) > 0:
         Xp[pois_idx, :TRIGGER_FEATURES] = TRIGGER_VALUE
         yp[pois_idx] = target_class
@@ -336,6 +424,7 @@ def backdoor_asr(model, X_test, y_test, source_class, target_class, device="cpu"
     fraction predicted as target_class."""
     import numpy as _np
     import torch as _t
+
     from syprfl.utils.metrics import predict
     src_idx = _np.where(y_test == source_class)[0]
     if len(src_idx) == 0:

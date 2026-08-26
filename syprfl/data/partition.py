@@ -43,7 +43,6 @@ def partition_dirichlet(
     """
     rng = np.random.default_rng(seed)
     n_classes = int(y.max()) + 1
-    n_samples = len(y)
 
     attempt = 0
     while True:
