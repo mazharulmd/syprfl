@@ -13,7 +13,7 @@ base:
   seeds: [42, 1, 7, 13, 21]
   rounds: 30
   eval_every: 10
-  subsample: 2000
+  subsample: 5000
   alpha: 0.5
   n_clients: 50
   arch: mlp
@@ -28,7 +28,6 @@ base:
   tau_mode: global
   trust_power: 1.0
   dp_delta: 1.0e-5
-  records_per_client: 4000
 
 sweeps:
   # Reviewer 2, comment 8: the detection bounds depend on k quantitatively,

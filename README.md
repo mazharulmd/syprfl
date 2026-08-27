@@ -31,10 +31,12 @@ datasets; see the README there.
 
 ## Datasets
 
+Sources, expected directory layout and the full run plan are in
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+
 ```bash
 bash scripts/download_nbaiot.sh
-bash scripts/download_iot_datasets.sh
-python scripts/verify_all_datasets.py
+python scripts/verify_all_datasets.py     # check the layout before any grid
 ```
 
 `prepare_dataset("nbaiot" | "toniot" | "botiot")` loads, splits, scales and
@@ -56,10 +58,12 @@ python scripts/run_experiments.py --config configs/headline.yaml
 | `full.yaml` | the above at two malicious fractions |
 | `scaling.yaml` | n ∈ {10,20,50,100}, arch ∈ {mlp,cnn1d,gru}, T ∈ {30,200}, α ∈ {IID,1.0,0.5,0.1} |
 | `ablation.yaml` | base setting plus single-knob sweeps, used by `run_ablation.py` |
+| `privacy_scale.yaml` | full Section 8.1 preprocessing (5e5 records), key defenses only — the run the headline epsilon should be quoted from |
 
 `alpha`, `n_clients`, `rounds` and `arch` may each be a list, in which case
 they join the sweep. Runs are keyed and resumable: rerunning skips whatever
-is already in the CSV.
+is already in the CSV. Both runners take `--shard i/N` to split a grid
+across processes — give each shard its own `--out` and concatenate after.
 
 ```bash
 python scripts/run_ablation.py --sweep k          # projection dimension

@@ -128,3 +128,55 @@ def test_runner_resumes_and_skips_completed_runs(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", argv)
     run_main()                                   # second pass: nothing to do
     assert len(list(csv.DictReader(open(out)))) == 1
+
+
+def test_shard_spec_parsing():
+    from scripts.run_experiments import _parse_shard
+    assert _parse_shard("") == (0, 1)
+    assert _parse_shard("1/4") == (0, 4)
+    assert _parse_shard("4/4") == (3, 4)
+    for bad in ("0/4", "5/4", "-1/4"):
+        with pytest.raises(ValueError):
+            _parse_shard(bad)
+
+
+def test_shards_partition_the_grid_without_overlap(tmp_path, monkeypatch):
+    cfg = _cfg("smoke.yaml")
+    cfg.update({"defenses": ["fedavg"], "attacks": ["none", "A1_consistent"],
+                "rounds": 2, "seeds": [42, 1]})
+    cfg_path = tmp_path / "cfg.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+
+    rows = []
+    for i in (1, 2):
+        out = tmp_path / f"s{i}.csv"
+        monkeypatch.setattr(sys, "argv",
+                            ["run_experiments.py", "--config", str(cfg_path),
+                             "--out", str(out), "--shard", f"{i}/2"])
+        run_main()
+        rows.append([tuple(r[k] for k in ("attack", "seed"))
+                     for r in csv.DictReader(open(out))])
+
+    assert not set(rows[0]) & set(rows[1]), "shards overlap"
+    assert len(rows[0]) + len(rows[1]) == 4      # 2 attacks x 2 seeds
+
+
+def test_dp_granularity_follows_the_actual_shards():
+    """A stale records_per_client would silently report the wrong epsilon."""
+    cfg = _cfg("smoke.yaml")
+    cfg.pop("records_per_client", None)
+    rounds = cfg["t_cal"] + 3
+    small = run_one(cfg, "synthetic", "syprfl", "A1_consistent", 0.3, 42,
+                    0.5, 20, rounds, "mlp")
+    large = run_one(cfg, "synthetic", "syprfl", "A1_consistent", 0.3, 42,
+                    0.5, 5, rounds, "mlp")
+    # fewer clients -> bigger shards -> lower sensitivity -> smaller epsilon
+    assert large["records_per_client"] > small["records_per_client"]
+    assert large["dp_epsilon_total"] < small["dp_epsilon_total"]
+
+
+def test_config_records_per_client_overrides_the_measurement():
+    cfg = dict(_cfg("smoke.yaml"))
+    cfg["records_per_client"] = None            # ask for client-level DP
+    kw = syprfl_kwargs(cfg, rounds=30, records_per_client=1234)
+    assert kw["records_per_client"] is None

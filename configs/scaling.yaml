@@ -18,7 +18,7 @@ mal_fractions: [0.3]
 seeds: [42, 1, 7, 13, 21]
 rounds: [30, 200]
 eval_every: 10
-subsample: 2000
+subsample: 5000
 alpha: [null, 1.0, 0.5, 0.1]   # null = IID partition
 n_clients: [10, 20, 50, 100]
 arch: [mlp, cnn1d, gru]
@@ -33,4 +33,3 @@ dppcc_noise: 0.5
 t_cal: 5
 tau_mode: global
 dp_delta: 1.0e-5
-records_per_client: 4000

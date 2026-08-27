@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.run_experiments import (  # noqa: E402
     CSV_COLUMNS,
     KEY_FIELDS,
+    _parse_shard,
     _run_key,
     build_grid,
     run_one,
@@ -83,7 +84,11 @@ def main():
     ap.add_argument("--out", default=str(RESULTS_DIR / "ablations.csv"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--shard", default="",
+                    help="run only part of the sweep, as i/N; give each shard "
+                         "its own --out and concatenate afterwards")
     args = ap.parse_args()
+    shard_i, shard_n = _parse_shard(args.shard)
 
     cfg = yaml.safe_load(open(args.config))
     base, sweeps = cfg["base"], cfg["sweeps"]
@@ -108,6 +113,8 @@ def main():
                 if key in done:
                     continue
                 done.add(key)
+                if shard_n > 1 and len(pending) % shard_n != shard_i:
+                    continue
                 pending.append((name, label, point,
                                 (ds, dfn, atk, eff_mf, sd, al, nc, rd, ar)))
 

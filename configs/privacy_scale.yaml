@@ -1,0 +1,39 @@
+# Full-data run for the headline privacy and utility claims.
+#
+# The comparison grid (headline.yaml) trades data size for the breadth the
+# reviewers asked for: 13 defenses x 8 attacks x 5 seeds only fits in a
+# sensible wall-clock at a reduced subsample, which leaves ~800 records per
+# client at n=50 and therefore a weak epsilon.
+#
+# This config does the opposite trade: the paper's own preprocessing from
+# Section 8.1 (5x10^5 records), which at n=50 gives ~8000 records per client
+# and a cumulative budget of eps ~ 0.8 (T=30) / 2.3 (T=200) -- but only for
+# the handful of defenses the headline claims actually compare. Quote the
+# epsilon and the clean/attacked accuracy from THIS run, and the full
+# defense x attack matrix from headline.yaml, and say which is which.
+#
+# Cost: ~16 min/run x 60 runs ~= 16 h single-process; use --shard to split.
+datasets: [nbaiot, toniot, botiot]
+defenses: [fedavg, secagg, foolsgold, syprfl]
+attacks: [none, A1_consistent, A4_adaptive, A6_backdoor]
+mal_fractions: [0.3]
+seeds: [42, 1, 7]
+rounds: 30
+eval_every: 5
+subsample: 50000               # Section 8.1: 5x10^5 records per dataset
+alpha: 0.5
+n_clients: 50
+arch: mlp
+scale: 5.0
+gamma: 1.5
+beta: 0.4
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+agg_clip: 15.0
+dppcc_noise: 0.5
+t_cal: 5
+tau_mode: global
+trust_power: 1.0
+dp_delta: 1.0e-5

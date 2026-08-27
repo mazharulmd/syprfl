@@ -57,7 +57,7 @@ CSV_COLUMNS = [
     "dp_unit", "dp_delta",
     # SyPrFL knobs that vary across the ablations
     "k", "clip_C", "agg_clip_C", "gamma", "t_cal", "tau_mode", "trust_power",
-    "min_cluster_size", "noise_sigma",
+    "min_cluster_size", "noise_sigma", "records_per_client", "train_records",
     # capability flags, so the comparison table is generated not hand-kept
     "hides_updates", "dp", "sybil_aware",
 ]
@@ -65,6 +65,17 @@ CSV_COLUMNS = [
 # The fields that identify a run for resume purposes.
 KEY_FIELDS = ("dataset", "defense", "attack", "mal_fraction", "seed",
               "alpha", "n_clients", "rounds", "arch")
+
+
+def _parse_shard(spec):
+    """Parse an ``i/N`` shard spec into a zero-based ``(index, count)``."""
+    if not spec:
+        return 0, 1
+    i, n = spec.split("/")
+    i, n = int(i), int(n)
+    if not 1 <= i <= n:
+        raise ValueError(f"bad --shard {spec!r}: need 1 <= i <= N")
+    return i - 1, n
 
 
 def _as_list(value):
@@ -87,15 +98,25 @@ def _run_key(dataset, defense, attack, mal_fraction, seed, alpha, n_clients,
                                   alpha, n_clients, rounds, arch))
 
 
-def syprfl_kwargs(cfg, rounds):
-    """DP-PCC / SyPrFL parameters shared by SyPrFL and FoolsGold+DP."""
+def syprfl_kwargs(cfg, rounds, records_per_client=None):
+    """DP-PCC / SyPrFL parameters shared by SyPrFL and FoolsGold+DP.
+
+    ``records_per_client`` decides the DP granularity, and it must match
+    the run's *actual* shard sizes: the record-level sensitivity is
+    ``2C/m``, so a stale value silently reports the wrong epsilon. The
+    caller passes the measured median shard size; a config value, if
+    present, overrides it (use ``records_per_client: null`` to ask for
+    client-level accounting instead).
+    """
+    if "records_per_client" in cfg:
+        records_per_client = cfg["records_per_client"]
     kw = {
         "k": cfg.get("k", 64),
         "clip_C": cfg.get("dppcc_clip", 50.0),
         "noise_sigma": cfg.get("dppcc_noise", 0.5),
         "delta": cfg.get("dp_delta", 1e-5),
         "total_rounds": rounds,
-        "records_per_client": cfg.get("records_per_client"),
+        "records_per_client": records_per_client,
         "sensitivity_mode": cfg.get("dp_sensitivity_mode", "jl"),
     }
     if cfg.get("target_epsilon") is not None:
@@ -114,6 +135,9 @@ def run_one(cfg, dataset, defense, attack, mal_fraction, seed, alpha,
     else:
         shards = partition_dirichlet(data.y_train, n_clients, alpha=alpha,
                                      seed=seed)
+
+    # DP granularity follows the shards this run actually produced
+    records_per_client = int(np.median([len(sh) for sh in shards]))
 
     # attack config
     n_groups = 1
@@ -137,7 +161,7 @@ def run_one(cfg, dataset, defense, attack, mal_fraction, seed, alpha,
     defense_kwargs = {}
     root_data = None
     if defense == "syprfl":
-        defense_kwargs = syprfl_kwargs(cfg, rounds)
+        defense_kwargs = syprfl_kwargs(cfg, rounds, records_per_client)
         defense_kwargs.update({
             "agg_clip_C": cfg.get("agg_clip", 15.0),
             "gamma": cfg.get("gamma", 1.5),
@@ -150,7 +174,7 @@ def run_one(cfg, dataset, defense, attack, mal_fraction, seed, alpha,
             "secagg_mode": cfg.get("secagg_mode", "ideal"),
         })
     elif defense in ("foolsgold_dp", "foolsgold_dp_proj"):
-        defense_kwargs = syprfl_kwargs(cfg, rounds)
+        defense_kwargs = syprfl_kwargs(cfg, rounds, records_per_client)
         defense_kwargs.update({"agg_clip_C": cfg.get("agg_clip", 15.0),
                                "secagg_mode": cfg.get("secagg_mode", "ideal")})
     elif defense == "trimmed_mean":
@@ -201,6 +225,8 @@ def run_one(cfg, dataset, defense, attack, mal_fraction, seed, alpha,
         "mal_fraction": mal_fraction, "n_groups": n_groups, "seed": seed,
         "alpha": alpha, "n_clients": n_clients, "rounds": rounds,
         "arch": arch, "scale": scale,
+        "records_per_client": records_per_client,
+        "train_records": int(data.X_train.shape[0]),
         "final_acc": round(final["accuracy"], 4),
         "final_f1": round(final["f1_macro"], 4),
         "final_asr": round(final.get("asr", -1), 4),
@@ -270,7 +296,13 @@ def main():
                     help="print the grid size and the pending runs, then exit")
     ap.add_argument("--limit", type=int, default=0,
                     help="stop after this many completed runs (0 = no limit)")
+    ap.add_argument("--shard", default="",
+                    help="run only part of the grid, as i/N (e.g. 2/4). Give "
+                         "each shard its own --out and concatenate afterwards; "
+                         "several processes appending to one CSV would "
+                         "interleave rows.")
     args = ap.parse_args()
+    shard_i, shard_n = _parse_shard(args.shard)
 
     cfg = yaml.safe_load(open(args.config))
     out = Path(args.out)
@@ -288,10 +320,13 @@ def main():
         if key in done or key in seen:
             continue
         seen.add(key)
+        if shard_n > 1 and (len(seen) - 1) % shard_n != shard_i:
+            continue
         pending.append((key, (ds, dfn, atk, eff_mf, sd, al, nc, rd, ar)))
 
-    logger.info("Grid: %d combinations | already done: %d | pending: %d",
-                len(combos), len(done), len(pending))
+    logger.info("Grid: %d combinations | already done: %d | pending: %d%s",
+                len(combos), len(done), len(pending),
+                f" (shard {shard_i + 1}/{shard_n})" if shard_n > 1 else "")
     if args.dry_run:
         for _, c in pending[:20]:
             logger.info("  pending: %s", c)

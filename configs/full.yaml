@@ -20,7 +20,17 @@ mal_fractions: [0.3, 0.4]      # headline at 0.3, stress at 0.4
 seeds: [42, 1, 7, 13, 21]      # 5 seeds for mean +/- CI
 rounds: 30
 eval_every: 5                  # per-round curves for the convergence figure
-subsample: 2000
+subsample: 5000
+# Per-client dataset size drives BOTH the DP budget and the runtime, and at
+# n=50 it is the binding constraint. The record-level sensitivity is 2C/m,
+# so with m records per client (measured from the actual shards, not
+# assumed) the cumulative budget at sigma=0.5, C=50, T=30 is roughly:
+#     m=800  -> eps 11.0     m=1600 -> eps 4.9
+#     m=4000 -> eps 1.7      m=8000 -> eps 0.8
+# subsample is per class, so m ~= subsample * n_classes * 0.8 / n_clients.
+# Runtime scales with the same quantity: ~1.6 min/run at m=800, n=50, T=30.
+# Leave records_per_client unset -- the runner derives it from the shards.
+# Set it to null only to ask for the stricter client-level accounting.
 alpha: 0.5
 n_clients: 50
 arch: mlp
@@ -45,5 +55,4 @@ secagg_mode: ideal             # 'float'/'field' materialize the masks
 # null for the stricter client-level reading. Either way the resulting
 # epsilon is written to the results CSV.
 dp_delta: 1.0e-5
-records_per_client: 4000
 dp_sensitivity_mode: jl
