@@ -1,0 +1,22 @@
+# R2-9: extend the headline grid from 3 seeds to 5.
+# Only the two NEW seeds are listed; run this into the same CSV as the
+# existing 3-seed results and the resume logic keeps them together.
+datasets: [nbaiot, toniot, botiot]
+defenses: [fedavg, krum, multikrum, median, trimmed_mean,
+           foolsgold, fltrust, secagg, dp_fedavg, peiotds, syprfl]
+attacks: [none, A1_consistent, A2_multigroup, A3_noisy,
+          A4_adaptive, A5_mixed, A6_backdoor]
+mal_fractions: [0.3, 0.4]
+seeds: [2, 3]
+rounds: 30
+subsample: 2000
+alpha: 0.5
+n_clients: 10
+scale: 5.0
+gamma: 1.5
+beta: 0.3
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+dppcc_noise: 0.5

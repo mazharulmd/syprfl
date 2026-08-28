@@ -36,8 +36,15 @@ class Client:
         self.y = torch.from_numpy(y).long()
         self.n_samples = X.shape[0]
 
-    def local_train(self, global_model: nn.Module) -> dict[str, torch.Tensor]:
-        """Run local SGD; return the update delta as a state-dict-like dict."""
+    def local_train(self, global_model: nn.Module,
+                    grad_clip: float | None = 1.0) -> dict[str, torch.Tensor]:
+        """Run local SGD; return the update delta as a state-dict-like dict.
+
+        Args:
+            global_model: the broadcast global model.
+            grad_clip: if not None, clip gradients to this max norm before
+                the optimizer step (standard in FL for stability). Default 1.0.
+        """
         model = copy.deepcopy(global_model).to(self.device)
         model.train()
 
@@ -60,6 +67,8 @@ class Client:
                 optimizer.zero_grad()
                 loss = criterion(model(xb), yb)
                 loss.backward()
+                if grad_clip is not None:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 optimizer.step()
 
         # delta = local - global

@@ -1,0 +1,27 @@
+# Regenerate every SyPrFL row in one consistent environment.
+#
+# Identical to full.yaml in every respect except `defenses`. Exists because
+# the SyPrFL rows in results/full.csv (a) were produced on a different
+# machine whose hdbscan version gives different clustering, and (b) are
+# missing all of Bot-IoT and all of A2_multigroup (64 rows present of 117
+# expected) -- those runs failed and run_experiments.py logged and skipped
+# them. Every other defense reproduces here to 4 decimals, so only SyPrFL
+# needs re-running.
+datasets: [nbaiot, toniot, botiot]
+defenses: [syprfl]
+attacks: [none, A1_consistent, A2_multigroup, A3_noisy,
+          A4_adaptive, A5_mixed, A6_backdoor]
+mal_fractions: [0.3, 0.4]      # headline at 0.3, stress at 0.4
+seeds: [42, 1, 7]              # same 3 seeds as the existing grid
+rounds: 30
+subsample: 2000
+alpha: 0.5
+n_clients: 10
+scale: 5.0                     # strong attack so undefended collapses
+gamma: 1.5
+beta: 0.3
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+dppcc_noise: 0.5

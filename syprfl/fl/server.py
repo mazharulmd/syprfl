@@ -31,8 +31,25 @@ class Server:
     def get_global_model(self) -> nn.Module:
         return self.model
 
-    def apply_update(self, aggregated_delta: dict[str, torch.Tensor]) -> None:
-        """theta <- theta + global_lr * aggregated_delta."""
+    def apply_update(self, aggregated_delta: dict[str, torch.Tensor],
+                     clip: float | None = 1.0) -> None:
+        """theta <- theta + global_lr * aggregated_delta.
+
+        Args:
+            aggregated_delta: the aggregated update from the defense.
+            clip: if not None, clip the global update to this max norm
+                before applying (standard in FL for stability). Default 1.0.
+        """
+        # flatten to clip the full update vector
+        if clip is not None:
+            import torch
+            vec = torch.cat([v.flatten().float() for v in aggregated_delta.values()])
+            nrm = vec.norm()
+            if nrm > clip:
+                aggregated_delta = {
+                    k: v * (clip / nrm) for k, v in aggregated_delta.items()
+                }
+
         new_state = {}
         cur = self.model.state_dict()
         for k in cur:

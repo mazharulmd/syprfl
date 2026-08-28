@@ -16,10 +16,9 @@ from syprfl.defenses.foolsgold import FoolsGold
 from syprfl.defenses.fltrust import FLTrust
 from syprfl.defenses.peiotds import PEIoTDS
 from syprfl.defenses.syprfl_agg import SyPrFL
-from syprfl.defenses.syprfl_agg import SyPrFL
 from syprfl.models.mlp import build_mlp
 from syprfl.utils.logging import get_logger
-from syprfl.utils.metrics import compute_metrics, predict
+from syprfl.utils.metrics import compute_metrics, detection_scores, predict
 
 logger = get_logger(__name__)
 
@@ -32,6 +31,7 @@ def run_defended(
     global_lr=1.0, device="cpu", eval_every=None, seed=42,
     root_data=None,   # (X, y) for FLTrust
     a6_source=1, a6_target=0, a6_boost=3.0,
+    grad_clip=1.0,
 ):
     defense_kwargs = defense_kwargs or {}
     attack_kwargs = attack_kwargs or {}
@@ -54,9 +54,6 @@ def run_defended(
     stateful = None
     if defense_name == "foolsgold":
         stateful = FoolsGold(n_clients=n_clients)
-        aggregate_fn = None
-    elif defense_name == "syprfl":
-        stateful = SyPrFL(**defense_kwargs)
         aggregate_fn = None
     elif defense_name == "syprfl":
         stateful = SyPrFL(**defense_kwargs)
@@ -96,45 +93,16 @@ def run_defended(
     # give projection-aware attacks access to Pi when SyPrFL is active
     if attack is not None and getattr(attack, "name", "") == "A4_adaptive" \
        and stateful is not None and defense_name == "syprfl":
-        # ensure Pi exists, then hand it to the attacker
-        d_dim = data.X_train.shape[1]
-        _ = stateful.dppcc  # DPPCC builds Pi lazily on first detect; force now
-        from syprfl.defenses.dppcc import make_projection
-        from syprfl.models.mlp import build_mlp as _bm
-        _probe = _bm(data.n_features, data.n_classes)
+        # DPPCC builds Pi lazily on first detect; force it now so the attacker
+        # can target the same matrix the defense will use.
         from syprfl.defenses._flatten import delta_to_vector as _d2v
-        full_d = _d2v({k: v for k, v in _probe.state_dict().items()}).shape[0]
+        _probe = build_mlp(in_dim=data.n_features, n_classes=data.n_classes)
+        full_d = _d2v(dict(_probe.state_dict())).shape[0]
         stateful.dppcc._ensure_pi(full_d)
         attack.projection = stateful.dppcc.Pi
 
-    # give projection-aware attacks access to Pi when SyPrFL is active
-    if attack is not None and getattr(attack, "name", "") == "A4_adaptive" \
-       and stateful is not None and defense_name == "syprfl":
-        # ensure Pi exists, then hand it to the attacker
-        d_dim = data.X_train.shape[1]
-        _ = stateful.dppcc  # DPPCC builds Pi lazily on first detect; force now
-        from syprfl.defenses.dppcc import make_projection
-        from syprfl.models.mlp import build_mlp as _bm
-        _probe = _bm(data.n_features, data.n_classes)
-        from syprfl.defenses._flatten import delta_to_vector as _d2v
-        full_d = _d2v({k: v for k, v in _probe.state_dict().items()}).shape[0]
-        stateful.dppcc._ensure_pi(full_d)
-        attack.projection = stateful.dppcc.Pi
-
-    # give projection-aware attacks access to Pi when SyPrFL is active
-    if attack is not None and getattr(attack, "name", "") == "A4_adaptive" \
-       and stateful is not None and defense_name == "syprfl":
-        # ensure Pi exists, then hand it to the attacker
-        d_dim = data.X_train.shape[1]
-        _ = stateful.dppcc  # DPPCC builds Pi lazily on first detect; force now
-        from syprfl.defenses.dppcc import make_projection
-        from syprfl.models.mlp import build_mlp as _bm
-        _probe = _bm(data.n_features, data.n_classes)
-        from syprfl.defenses._flatten import delta_to_vector as _d2v
-        full_d = _d2v({k: v for k, v in _probe.state_dict().items()}).shape[0]
-        stateful.dppcc._ensure_pi(full_d)
-        attack.projection = stateful.dppcc.Pi
-
+    # per-round detection scores for defenses that expose an explicit flag set
+    det_rounds = []
     history = []
     for rnd in range(1, n_rounds + 1):
         t0 = time.time()
@@ -144,7 +112,7 @@ def run_defended(
         _a6_shared = [None]   # holds the round\'s shared backdoor update
         deltas, weights = [], []
         for client in clients:
-            d = client.local_train(gmodel)
+            d = client.local_train(gmodel, grad_clip=1.0)
             if client.client_id in group_of and attack is not None:
                 gid = group_of[client.client_id]
                 if is_a6:
@@ -170,9 +138,13 @@ def run_defended(
                                          global_model=server.get_global_model())
             else:
                 agg = stateful.aggregate(deltas, weights)
-            server.apply_update(agg)
+            server.apply_update(agg, clip=grad_clip)
         else:
             server.round(deltas, weights)
+
+        # score this round's flag set against ground truth (SyPrFL, FoolsGold)
+        if mal_ids and hasattr(stateful, "last_flagged"):
+            det_rounds.append(detection_scores(stateful.last_flagged, mal_ids))
 
         if rnd % eval_every == 0 or rnd == n_rounds:
             y_pred = predict(server.get_global_model(), Xte, 512, device)
@@ -181,9 +153,30 @@ def run_defended(
                 m["asr"] = backdoor_asr(server.get_global_model(),
                                         data.X_test, data.y_test,
                                         a6_source, a6_target, device)
+            m.update(_summarize_detection(det_rounds))
             logger.info("  [%s vs %s] Round %3d/%d | acc=%.4f f1=%.4f | %.1fs",
                         defense_name, attack_name or "clean", rnd, n_rounds,
                         m["accuracy"], m["f1_macro"], time.time() - t0)
             history.append({"round": rnd, **m})
 
     return history
+
+
+def _summarize_detection(det_rounds):
+    """Round-averaged mean/SD of the per-round detection scores.
+
+    Returns NaNs when the run had no malicious clients or the defense exposes
+    no flag set, so those runs are distinguishable from a genuine zero.
+    """
+    keys = ("precision", "recall", "f1")
+    if not det_rounds:
+        out = {f"det_{k}": float("nan") for k in keys}
+        out.update({f"det_{k}_sd": float("nan") for k in keys})
+        return out
+    out = {}
+    for k in keys:
+        vals = np.array([r[k] for r in det_rounds], dtype=float)
+        out[f"det_{k}"] = float(np.nanmean(vals))
+        # population SD over rounds; 0.0 for a single round rather than NaN
+        out[f"det_{k}_sd"] = float(np.nanstd(vals))
+    return out

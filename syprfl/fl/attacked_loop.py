@@ -79,7 +79,7 @@ def run_fedavg_attacked(
 
         deltas, weights = [], []
         for client in clients:
-            honest_delta = client.local_train(gmodel)
+            honest_delta = client.local_train(gmodel, grad_clip=1.0)
             if client.client_id in group_of:
                 gid = group_of[client.client_id]
                 ctx = AttackContext(

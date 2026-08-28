@@ -27,10 +27,18 @@ from syprfl.defenses._flatten import stack_deltas, vector_to_delta
 
 
 class FoolsGold:
-    def __init__(self, n_clients: int, epsilon: float = 1e-5, confidence: float = 1.0):
+    def __init__(self, n_clients: int, epsilon: float = 1e-5, confidence: float = 1.0,
+                 flag_threshold: float = 0.5):
         self.n_clients = n_clients
         self.epsilon = epsilon
         self.confidence = confidence
+        # Reporting only: FoolsGold has no explicit accept/reject step, it just
+        # scales by wv. To score it with the same detection precision/recall as
+        # SyPrFL we call a client "flagged" when its sharpened wv drops below
+        # this threshold. Not part of the original algorithm and it does not
+        # affect aggregation.
+        self.flag_threshold = flag_threshold
+        self.last_flagged = set()
         self.history = None
 
     def aggregate(self, client_deltas, client_weights):
@@ -68,6 +76,9 @@ class FoolsGold:
         # logit sharpening
         wv = self.confidence * (np.log(wv / (1.0 - wv)) + 0.5)
         wv = np.clip(wv, 0.0, 1.0)
+
+        # record suppressed clients before the sum-normalisation rescales wv
+        self.last_flagged = {i for i in range(n) if wv[i] < self.flag_threshold}
 
         s = wv.sum()
         if s <= self.epsilon:

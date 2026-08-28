@@ -1,0 +1,22 @@
+# R3-5: stronger non-IID skew.
+# Dirichlet alpha=0.1 on N-BaIoT under A1 and A4, across the full defense
+# set so SyPrFL's numbers sit next to comparable baselines rather than
+# alone. Pairs with the alpha=0.5 rows already in full.csv.
+datasets: [nbaiot]
+defenses: [fedavg, krum, multikrum, median, trimmed_mean,
+           foolsgold, fltrust, secagg, dp_fedavg, peiotds, syprfl]
+attacks: [A1_consistent, A4_adaptive]
+mal_fractions: [0.3]
+seeds: [42, 1, 7]
+alpha: 0.1
+rounds: 30
+subsample: 2000
+n_clients: 10
+scale: 5.0
+gamma: 1.5
+beta: 0.3
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+dppcc_noise: 0.5

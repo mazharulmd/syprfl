@@ -1,0 +1,20 @@
+# R2-8: projection-dimension ablation.
+# k in {32, 64, 128} on N-BaIoT under A1, SyPrFL only. `k` is swept as a
+# grid axis (run_experiments.py accepts a list here), so this is 3 k-values
+# x 5 seeds = 15 runs.
+datasets: [nbaiot]
+defenses: [syprfl]
+attacks: [A1_consistent]
+mal_fractions: [0.3]
+seeds: [42, 1, 7, 2, 3]
+k: [32, 64, 128]
+rounds: 30
+subsample: 2000
+alpha: 0.5
+n_clients: 10
+scale: 5.0
+gamma: 1.5
+a4_spread: 6.0
+a6_boost: 3.0
+dppcc_clip: 50.0
+dppcc_noise: 0.5

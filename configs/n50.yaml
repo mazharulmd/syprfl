@@ -1,0 +1,22 @@
+# R2-5: resolve the n in [20,100] contradiction with a real n=50 block.
+# Full defense set x A1-A6 x 3 datasets at the headline f/n = 0.30, so the
+# n=50 table is directly comparable to the existing n=10 one.
+datasets: [nbaiot, toniot, botiot]
+defenses: [fedavg, krum, multikrum, median, trimmed_mean,
+           foolsgold, fltrust, secagg, dp_fedavg, peiotds, syprfl]
+attacks: [none, A1_consistent, A2_multigroup, A3_noisy,
+          A4_adaptive, A5_mixed, A6_backdoor]
+mal_fractions: [0.3]
+seeds: [42, 1, 7]
+n_clients: 50
+rounds: 30
+subsample: 2000
+alpha: 0.5
+scale: 5.0
+gamma: 1.5
+beta: 0.3
+a4_spread: 6.0
+a6_boost: 3.0
+k: 64
+dppcc_clip: 50.0
+dppcc_noise: 0.5
